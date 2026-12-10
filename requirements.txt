@@ -1,0 +1,19 @@
+# --- web server ---
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+httpx>=0.27
+python-dotenv>=1.0
+# --- image / PDF ---
+opencv-python-headless>=4.9
+numpy
+pillow
+pymupdf
+# --- OCR (same versions as your notebook; run `pip freeze | grep -i paddle` in Colab and pin the exact ones) ---
+paddlepaddle==3.2.0
+paddleocr
+# --- pretrained biomedical NER (optional: set NER_ENABLED=false to skip) ---
+torch
+transformers
+# --- tests ---
+pytest

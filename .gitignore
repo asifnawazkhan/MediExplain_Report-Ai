@@ -1,0 +1,41 @@
+node_modules/
+.env
+__pycache__/
+venv/
+uploads/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Uploaded medical reports and temporary files
+uploads/
+temp/
+tmp/
+
+# Private data
+data/private/
+patient_data/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
