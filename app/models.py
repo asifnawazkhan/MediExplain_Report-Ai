@@ -6,8 +6,19 @@ _state = {"ocr": None, "ner": None, "ner_loaded": False}
 
 def get_ocr():
     if _state["ocr"] is None:
-        from .ocr import create_ocr
-        _state["ocr"] = create_ocr()
+        backend = config.OCR_BACKEND
+        if backend == "auto":
+            try:
+                import paddleocr  # noqa: F401
+                backend = "paddle"
+            except ImportError:
+                llm = config.llm_settings()
+                backend = "gemini" if llm["provider"] == "gemini" and llm["api_key"] else "ocrspace"
+        if backend == "paddle":
+            from .ocr import create_ocr
+            _state["ocr"] = create_ocr()
+        else:
+            _state["ocr"] = backend
     return _state["ocr"]
 
 

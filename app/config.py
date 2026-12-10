@@ -18,6 +18,8 @@ ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
 
 OCR_THRESHOLD = 0.80                                          # below this a value needs review
 OCR_ON_PREPROCESSED = os.getenv("OCR_ON_PREPROCESSED", "true").lower() == "true"
+OCR_BACKEND = os.getenv("OCR_BACKEND", "auto").lower()        # auto | paddle | gemini | ocrspace
+OCRSPACE_API_KEY = os.getenv("OCRSPACE_API_KEY", "helloworld")
 
 NER_ENABLED = os.getenv("NER_ENABLED", "true").lower() == "true"
 NER_MODEL_NAME = os.getenv("NER_MODEL_NAME", "d4data/biomedical-ner-all")

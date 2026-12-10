@@ -13,6 +13,8 @@ services:
         value: "false"
       - key: LOAD_MODELS_ON_STARTUP
         value: "false"
+      - key: OCR_BACKEND
+        value: auto
       - key: CORS_ORIGINS
         value: "*"
       - key: SAVE_RESULTS

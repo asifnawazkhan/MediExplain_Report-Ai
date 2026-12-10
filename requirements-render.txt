@@ -1,3 +1,5 @@
+# Lightweight requirements for Render Free (512 MB RAM).
+# Uses cloud OCR (Gemini Vision or OCR.space) instead of local PaddlePaddle/PyTorch.
 # --- web server ---
 fastapi>=0.110
 uvicorn[standard]>=0.29
@@ -9,6 +11,3 @@ opencv-python-headless>=4.9
 numpy
 pillow
 pymupdf
-# --- OCR ---
-paddlepaddle==3.2.0
-paddleocr
