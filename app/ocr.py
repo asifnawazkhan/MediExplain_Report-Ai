@@ -114,14 +114,37 @@ def _run_gemini_ocr(image, source_name) -> dict:
                         {"text": prompt},
                     ],
                 }],
-                "generationConfig": {"responseMimeType": "application/json"},
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "temperature": 0,
+                    "responseSchema": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "lines": {
+                                "type": "ARRAY",
+                                "items": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "text": {"type": "STRING"},
+                                        "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+                                    },
+                                    "required": ["text", "box_2d"],
+                                },
+                            }
+                        },
+                        "required": ["lines"],
+                    },
+                },
             },
         )
         resp.raise_for_status()
         raw_text = "".join(p.get("text", "") for p in resp.json()["candidates"][0]["content"]["parts"])
 
-    match = re.search(r"\{.*\}", raw_text, re.S)
-    parsed = json.loads(match.group(0) if match else raw_text)
+    try:
+        match = re.search(r"\{.*\}", raw_text, re.S)
+        parsed = json.loads(match.group(0) if match else raw_text)
+    except json.JSONDecodeError:
+        return _run_ocrspace(image, source_name)
     lines = []
     for i, item in enumerate(parsed.get("lines", []), start=1):
         text = str(item.get("text", "")).strip()
