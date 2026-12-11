@@ -1,5 +1,6 @@
 """FastAPI server.  Run:  uvicorn app.main:app --host 0.0.0.0 --port 8000"""
 import json
+import traceback
 import uuid
 from contextlib import asynccontextmanager
 
@@ -52,6 +53,9 @@ async def analyze(file: UploadFile = File(...)):
         result = await run_in_threadpool(pipeline.analyze_upload, data, file.filename)
     except InvalidUpload as error:
         raise HTTPException(422, str(error))
+    except Exception as error:
+        traceback.print_exc()
+        raise HTTPException(502, f"{type(error).__name__}: {error}")
     _save(result)
     return result
 
@@ -66,5 +70,8 @@ async def explain(file: UploadFile = File(...), lang: str = Form("roman_urdu"), 
         result = await run_in_threadpool(pipeline.explain_upload, data, file.filename, lang, use_llm)
     except InvalidUpload as error:
         raise HTTPException(422, str(error))
+    except Exception as error:
+        traceback.print_exc()
+        raise HTTPException(502, f"{type(error).__name__}: {error}")
     _save(result)
     return result

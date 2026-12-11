@@ -102,55 +102,59 @@ def _run_gemini_ocr(image, source_name) -> dict:
         'Return JSON only: {"lines": [{"text": "...", "box_2d": [ymin, xmin, ymax, xmax]}]} '
         "where box_2d uses 0-1000 normalized coordinates."
     )
-    with httpx.Client(timeout=llm["timeout"]) as client:
-        resp = client.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            headers={"x-goog-api-key": key},
-            json={
-                "contents": [{
-                    "role": "user",
-                    "parts": [
-                        {"inlineData": {"mimeType": "image/jpeg", "data": b64}},
-                        {"text": prompt},
-                    ],
-                }],
-                "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "temperature": 0,
-                    "responseSchema": {
-                        "type": "OBJECT",
-                        "properties": {
-                            "lines": {
-                                "type": "ARRAY",
-                                "items": {
-                                    "type": "OBJECT",
-                                    "properties": {
-                                        "text": {"type": "STRING"},
-                                        "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+    try:
+        with httpx.Client(timeout=llm["timeout"]) as client:
+            resp = client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": key},
+                json={
+                    "contents": [{
+                        "role": "user",
+                        "parts": [
+                            {"inlineData": {"mimeType": "image/jpeg", "data": b64}},
+                            {"text": prompt},
+                        ],
+                    }],
+                    "generationConfig": {
+                        "responseMimeType": "application/json",
+                        "temperature": 0,
+                        "responseSchema": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "lines": {
+                                    "type": "ARRAY",
+                                    "items": {
+                                        "type": "OBJECT",
+                                        "properties": {
+                                            "text": {"type": "STRING"},
+                                            "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+                                        },
+                                        "required": ["text", "box_2d"],
                                     },
-                                    "required": ["text", "box_2d"],
-                                },
-                            }
+                                }
+                            },
+                            "required": ["lines"],
                         },
-                        "required": ["lines"],
                     },
                 },
-            },
-        )
-        resp.raise_for_status()
-        raw_text = "".join(p.get("text", "") for p in resp.json()["candidates"][0]["content"]["parts"])
+            )
+            resp.raise_for_status()
+            raw_text = "".join(p.get("text", "") for p in resp.json()["candidates"][0]["content"]["parts"])
 
-    try:
         match = re.search(r"\{.*\}", raw_text, re.S)
         parsed = json.loads(match.group(0) if match else raw_text)
-    except json.JSONDecodeError:
+    except Exception as exc:
+        print(f"Gemini OCR failed ({type(exc).__name__}: {exc}); falling back to OCR.space")
         return _run_ocrspace(image, source_name)
+
     lines = []
     for i, item in enumerate(parsed.get("lines", []), start=1):
         text = str(item.get("text", "")).strip()
         if not text:
             continue
         box = item.get("box_2d") or [0, 0, 0, 0]
+        if len(box) < 4:
+            box = [0, 0, 0, 0]
         ymin, xmin, ymax, xmax = (float(v) for v in box[:4])
         lines.append({
             "line_number": i,
