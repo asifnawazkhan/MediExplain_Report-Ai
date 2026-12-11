@@ -102,50 +102,60 @@ def _run_gemini_ocr(image, source_name) -> dict:
         'Return JSON only: {"lines": [{"text": "...", "box_2d": [ymin, xmin, ymax, xmax]}]} '
         "where box_2d uses 0-1000 normalized coordinates."
     )
-    try:
-        with httpx.Client(timeout=llm["timeout"]) as client:
-            resp = client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": key},
-                json={
-                    "contents": [{
-                        "role": "user",
-                        "parts": [
-                            {"inlineData": {"mimeType": "image/jpeg", "data": b64}},
-                            {"text": prompt},
-                        ],
-                    }],
-                    "generationConfig": {
-                        "responseMimeType": "application/json",
-                        "temperature": 0,
-                        "responseSchema": {
-                            "type": "OBJECT",
-                            "properties": {
-                                "lines": {
-                                    "type": "ARRAY",
-                                    "items": {
-                                        "type": "OBJECT",
-                                        "properties": {
-                                            "text": {"type": "STRING"},
-                                            "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+    gemini_err = None
+    models_to_try = [model] if model == "gemini-2.5-flash" else [model, "gemini-2.5-flash"]
+    for candidate_model in models_to_try:
+        try:
+            with httpx.Client(timeout=llm["timeout"]) as client:
+                resp = client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{candidate_model}:generateContent",
+                    headers={"x-goog-api-key": key},
+                    json={
+                        "contents": [{
+                            "role": "user",
+                            "parts": [
+                                {"inlineData": {"mimeType": "image/jpeg", "data": b64}},
+                                {"text": prompt},
+                            ],
+                        }],
+                        "generationConfig": {
+                            "responseMimeType": "application/json",
+                            "temperature": 0,
+                            "responseSchema": {
+                                "type": "OBJECT",
+                                "properties": {
+                                    "lines": {
+                                        "type": "ARRAY",
+                                        "items": {
+                                            "type": "OBJECT",
+                                            "properties": {
+                                                "text": {"type": "STRING"},
+                                                "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+                                            },
+                                            "required": ["text", "box_2d"],
                                         },
-                                        "required": ["text", "box_2d"],
-                                    },
-                                }
+                                    }
+                                },
+                                "required": ["lines"],
                             },
-                            "required": ["lines"],
                         },
                     },
-                },
-            )
-            resp.raise_for_status()
-            raw_text = "".join(p.get("text", "") for p in resp.json()["candidates"][0]["content"]["parts"])
+                )
+                resp.raise_for_status()
+                raw_text = "".join(p.get("text", "") for p in resp.json()["candidates"][0]["content"]["parts"])
 
-        match = re.search(r"\{.*\}", raw_text, re.S)
-        parsed = json.loads(match.group(0) if match else raw_text)
-    except Exception as exc:
-        print(f"Gemini OCR failed ({type(exc).__name__}: {exc}); falling back to OCR.space")
-        return _run_ocrspace(image, source_name)
+            match = re.search(r"\{.*\}", raw_text, re.S)
+            parsed = json.loads(match.group(0) if match else raw_text)
+            gemini_err = None
+            break
+        except Exception as exc:
+            gemini_err = f"Gemini OCR ({candidate_model}): {type(exc).__name__}: {exc}"
+            print(gemini_err)
+    if gemini_err is not None:
+        try:
+            return _run_ocrspace(image, source_name)
+        except Exception as ocr_exc:
+            raise RuntimeError(f"{gemini_err} | OCR.space fallback: {type(ocr_exc).__name__}: {ocr_exc}") from ocr_exc
 
     lines = []
     for i, item in enumerate(parsed.get("lines", []), start=1):
